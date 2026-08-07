@@ -14,6 +14,7 @@ const authRoutes = require('./routes/auth');
 const inventoryRoutes = require('./routes/inventories');
 const orderRoutes = require('./routes/orders');
 const paymentRoutes = require('./routes/payment');
+const uploadRoutes = require('./routes/uploads');
 
 mongodb.connectDB();
 
@@ -28,6 +29,7 @@ app.use('/', authRoutes);
 app.use('/inventories', inventoryRoutes);
 app.use('/orders', orderRoutes);
 app.use('/payment', paymentRoutes);
+app.use('/uploads', uploadRoutes);
 
 app.get('/', (req, res) => {
   res.sendFile(path.join(__dirname, 'documentation.html'));
