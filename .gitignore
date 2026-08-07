@@ -24,6 +24,14 @@ jspm_packages/
 # dotenv environment variables file
 .env
 
+# Ad-hoc probes, not a test suite
+test.js
+test-jwt.js
+test-s3.js
+test.py
+mongtest.js
+upload.html
+
 # Next.js build output
 .next/
 
