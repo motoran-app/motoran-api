@@ -1,5 +1,5 @@
 const userQuery = require('../database/mongodb/query');
-const { verifyUploadedObject } = require('../storage/r2');
+const { verifyUploadedObject, createPresignedDownload } = require('../storage/r2');
 const { ok, fail } = require('../utils/response');
 
 const REJECTED_UPLOAD_ERRORS = [
@@ -8,6 +8,33 @@ const REJECTED_UPLOAD_ERRORS = [
   'ObjectNotFound',
   'ObjectTooLarge'
 ];
+
+function toPlain(doc) {
+  return doc && typeof doc.toObject === 'function' ? doc.toObject() : { ...doc };
+}
+
+/**
+ * KTP tidak boleh dilayani dari URL publik permanen. Order lama menyimpan URL
+ * penuh, order baru menyimpan object key, jadi hanya key yang ditandatangani.
+ */
+async function resolveIdCard(orderStatus) {
+  const plain = toPlain(orderStatus);
+
+  if (!plain.idCard || /^https?:\/\//i.test(plain.idCard)) {
+    return plain;
+  }
+
+  return { ...plain, idCard: await createPresignedDownload(plain.idCard) };
+}
+
+async function resolveOrderIdCards(order) {
+  const plain = toPlain(order);
+
+  return {
+    ...plain,
+    orderStatus: await Promise.all((plain.orderStatus || []).map(resolveIdCard))
+  };
+}
 
 // Ketiga endpoint status hanya berbeda pada query dan pesan suksesnya.
 function statusUpdater(updateQuery, successMessage, logLabel) {
@@ -36,13 +63,15 @@ exports.getOrders = async (req, res) => {
   try {
     if (req.user.isAdmin) {
       const orders = await userQuery.getAllOrders();
-      return ok(res, 200, 'GET Orders success', { orders });
+      return ok(res, 200, 'GET Orders success', {
+        orders: await Promise.all(orders.map(resolveOrderIdCards))
+      });
     }
 
     const order = await userQuery.findOrderByEmail(req.user.email);
 
     return ok(res, 200, 'GET Orders success', {
-      orders: order ? order.orderStatus : []
+      orders: order ? await Promise.all(order.orderStatus.map(resolveIdCard)) : []
     });
   } catch (err) {
     console.error('Error GET Order: ', err);
@@ -63,7 +92,7 @@ exports.getOrderById = async (req, res) => {
     }
 
     return ok(res, 200, 'GET order by ID success', {
-      order: order.orderStatus[0]
+      order: await resolveIdCard(order.orderStatus[0])
     });
   } catch (err) {
     console.error('Error GET Order by ID: ', err);
