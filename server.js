@@ -494,6 +494,9 @@ app.post('/orders', verifyToken, upload.single('ktpImage'), async (req, res) => 
         motorId: motorId
       }
 
+      inventory.available = inventory.available - 1;
+      await userQuery.updateInventory(motorId, inventory);
+
       if (existingOrder) {
         // Jika email sudah ada, tambahkan orderStatus baru ke array
         existingOrder.orderStatus.push(newOrderStatus);
@@ -511,9 +514,6 @@ app.post('/orders', verifyToken, upload.single('ktpImage'), async (req, res) => 
 
       // Jika email belum ada, buat order baru
       const savedOrder = await userQuery.createOrder(email, newOrderStatus);
-
-      inventory.available = inventory.available - 1;
-      const updatedInventory = await userQuery.updateInventory(motorId, inventory);
 
       res.status(201).json({
         status: 'success',
