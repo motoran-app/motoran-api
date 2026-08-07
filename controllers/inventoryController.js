@@ -1,45 +1,26 @@
 const userQuery = require('../database/mongodb/query');
 const uploadImage = require('../storage/s3');
+const { ok, fail } = require('../utils/response');
+
+function uploadErrorStatus(err) {
+  return ['MimeTypeNotAllowed', 'ExtensionNotAllowed'].includes(err.name) ? 422 : 400;
+}
 
 exports.getInventories = async (req, res) => {
   try {
     const inventories = await userQuery.getAllInventories();
 
-    if (!inventories || inventories.length === 0) {
-      return res.status(404).json({
-        status: 'success',
-        message: 'No inventories found',
-        data: {
-          inventories: []
-        }
-      });
-    }
-
-    res.status(200).json({
-      status: 'success',
-      message: 'GET inventories success',
-      data: {
-        inventories: inventories
-      }
-    });
+    return ok(res, 200, 'GET inventories success', { inventories });
   } catch (err) {
     console.error('Error GET Inventory:', err);
-    res.status(400).json({
-      status: 'error',
-      message: 'Error GET Inventory: ' + err.message,
-      data: {}
-    });
+    return fail(res, 400, 'Error GET Inventory: ' + err.message);
   }
 };
 
 exports.postInventory = async (req, res) => {
   try {
     if (!req.user.isAdmin) {
-      return res.status(403).json({
-        status: 'error',
-        message: 'Error POST Inventory: Admin Privilege required',
-        data: {}
-      });
+      return fail(res, 403, 'Error POST Inventory: Admin Privilege required');
     }
 
     const { name, type, fuel, transmission, capacity, price, total, available } =
@@ -47,25 +28,17 @@ exports.postInventory = async (req, res) => {
 
     const isValidInventory =
       name &&
-      name != null &&
       ['Skuter', 'Sport'].includes(type) &&
       req.file &&
-      fuel &&
       fuel > 0 &&
       ['Matic', 'Manual'].includes(transmission) &&
-      capacity &&
       capacity > 0 &&
-      price &&
       price > 0 &&
       total &&
       available;
 
     if (!isValidInventory) {
-      return res.status(400).json({
-        status: 'error',
-        message: 'Error POST Inventory: Invalid Inventory Data',
-        data: {}
-      });
+      return fail(res, 400, 'Error POST Inventory: Invalid Inventory Data');
     }
 
     const image = await uploadImage(req.file);
@@ -82,52 +55,32 @@ exports.postInventory = async (req, res) => {
       available
     });
 
-    res.status(201).json({
-      status: 'success',
-      message: 'Inventory created successfully.',
-      data: {
-        inventories: savedInventory
-      }
+    return ok(res, 201, 'Inventory created successfully.', {
+      inventories: savedInventory
     });
   } catch (err) {
     console.error('Error POST Inventory:', err);
-    const status = ['MimeTypeNotAllowed', 'ExtensionNotAllowed'].includes(err.name)
-      ? 422
-      : 400;
-    res.status(status).json({
-      status: 'error',
-      message: 'Error POST Inventory: ' + err.message,
-      data: {}
-    });
+    return fail(res, uploadErrorStatus(err), 'Error POST Inventory: ' + err.message);
   }
 };
 
 exports.putInventory = async (req, res) => {
   try {
     if (!req.user.isAdmin) {
-      return res.status(403).json({
-        status: 'error',
-        message: 'Error PUT Inventory: Admin Privilege required',
-        data: {}
-      });
+      return fail(res, 403, 'Error PUT Inventory: Admin Privilege required');
     }
 
-    const { id } = req.params;
-    const savedInventory = await userQuery.updateInventory(id, req.body);
+    const savedInventory = await userQuery.updateInventory(req.params.id, req.body);
 
-    res.status(200).json({
-      status: 'success',
-      message: 'Inventory updated successfully.',
-      data: {
-        inventories: savedInventory
-      }
+    if (!savedInventory) {
+      return fail(res, 404, 'Error PUT Inventory: Inventory not found');
+    }
+
+    return ok(res, 200, 'Inventory updated successfully.', {
+      inventories: savedInventory
     });
   } catch (err) {
     console.error('Error PUT Inventory:', err);
-    res.status(400).json({
-      status: 'error',
-      message: 'Error PUT Inventory: ' + err.message,
-      data: {}
-    });
+    return fail(res, 400, 'Error PUT Inventory: ' + err.message);
   }
 };

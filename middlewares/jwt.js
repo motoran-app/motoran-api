@@ -1,25 +1,18 @@
 // npm install jsonwebtoken
 
 const jwt = require("jsonwebtoken"); // Ensure you have required the jwt module
+const { fail } = require("../utils/response");
 
 const verifyToken = (req, res, next) => {
   const token = req.headers.authorization?.split(" ")[1]; // Assumes "Bearer TOKEN" format
 
   if (!token) {
-    return res.status(401).json({
-      status: "error", 
-      message: "Unauthorized: Authentication required",
-      data: {}
-    });
+    return fail(res, 401, "Unauthorized: Authentication required");
   }
 
   jwt.verify(token, process.env.JWT_SECRET, (err, decoded) => {
     if (err) {
-      return res.status(401).json({
-        status: "error", 
-        message: "Unauthorized: Invalid Authentication",
-        data: {}
-      });
+      return fail(res, 401, "Unauthorized: Invalid Authentication");
     }
     req.user = decoded;
     next();

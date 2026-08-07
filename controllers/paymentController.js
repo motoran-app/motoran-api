@@ -1,109 +1,66 @@
 const userQuery = require('../database/mongodb/query');
+const { ok, fail } = require('../utils/response');
+
+// `id` di kedua endpoint adalah _id milik subdokumen orderStatus.
+async function findOwnedOrder(req, res, label) {
+  if (req.user.isAdmin) {
+    fail(res, 403, `${label}: Only customer can access payment`);
+    return null;
+  }
+
+  const order = await userQuery.findOneByOrderId(req.params.id);
+
+  if (!order) {
+    fail(res, 404, `${label}: Order not found`);
+    return null;
+  }
+
+  if (order.email != req.user.email) {
+    console.error(
+      `${label}: order.email (${order.email}) and req.user.email (${req.user.email}) not matched`
+    );
+    fail(res, 403, `${label}: Unauthorized`);
+    return null;
+  }
+
+  return order;
+}
 
 exports.getBarcode = async (req, res) => {
   try {
-    if (req.user.isAdmin) {
-      return res.status(403).json({
-        status: 'error',
-        message: 'Error GET Payment: Only customer can access payment',
-        data: {}
-      });
-    }
-
-    const { id } = req.params;
-    const order = await userQuery.findOneByOrderId(id);
-
-    if (!order) {
-      return res.status(404).json({
-        status: 'error',
-        message: 'Error GET Payment: Order not found',
-        data: {}
-      });
-    }
-
-    if (order.email != req.user.email) {
-      console.error(
-        `Error GET Payment: order.email (${order.email}) and req.user.email (${req.user.email}) not matched`
-      );
-      return res.status(403).json({
-        status: 'error',
-        message: 'Error GET Payment: Unauthorized',
-        data: {}
-      });
-    }
+    const order = await findOwnedOrder(req, res, 'Error GET Payment');
+    if (!order) return;
 
     const baseUrl = `${req.protocol}://${req.get('host')}`;
 
-    res.status(200).json({
-      status: 'success',
-      message: 'Barcode link generated successfully',
-      data: {
-        order: order.orderStatus[0],
-        payment_url: `${baseUrl}/payment/${id}/pay`
-      }
+    return ok(res, 200, 'Barcode link generated successfully', {
+      order: order.orderStatus[0],
+      payment_url: `${baseUrl}/payment/${req.params.id}/pay`
     });
   } catch (err) {
     console.error('Error GET Payment: ', err);
-    res.status(400).json({
-      status: 'error',
-      message: 'Error GET Payment: ' + err.message,
-      data: {}
-    });
+    return fail(res, 400, 'Error GET Payment: ' + err.message);
   }
 };
 
 exports.putPay = async (req, res) => {
   try {
-    if (req.user.isAdmin) {
-      return res.status(403).json({
-        status: 'error',
-        message: 'Error PUT Payment: Only customer can access payment',
-        data: {}
-      });
-    }
+    const order = await findOwnedOrder(req, res, 'Error PUT Payment');
+    if (!order) return;
 
-    const { id } = req.params;
-    const order = await userQuery.findOneByOrderId(id);
-
-    if (!order) {
-      return res.status(404).json({
-        status: 'error',
-        message: 'Error PUT Payment: Order not found',
-        data: {}
-      });
-    }
-
-    if (order.email != req.user.email) {
-      return res.status(403).json({
-        status: 'error',
-        message: 'Error PUT Payment: Unauthorized',
-        data: {}
-      });
-    }
-
-    const updatedOrder = await userQuery.updatePaymentStatusByOrderStatusId(id);
+    const updatedOrder = await userQuery.updatePaymentStatusByOrderStatusId(
+      req.params.id
+    );
 
     if (!updatedOrder) {
-      return res.status(404).json({
-        status: 'error',
-        message: 'Error PUT Payment: Order not found',
-        data: {}
-      });
+      return fail(res, 404, 'Error PUT Payment: Order not found');
     }
 
-    res.status(200).json({
-      status: 'success',
-      message: 'Payment status updated to completed',
-      data: {
-        order: updatedOrder
-      }
+    return ok(res, 200, 'Payment status updated to completed', {
+      order: updatedOrder
     });
   } catch (err) {
     console.error('Error PUT Payment: ', err);
-    res.status(400).json({
-      status: 'error',
-      message: 'Error PUT Payment: ' + err.message,
-      data: {}
-    });
+    return fail(res, 400, 'Error PUT Payment: ' + err.message);
   }
 };

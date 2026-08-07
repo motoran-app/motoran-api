@@ -1,6 +1,7 @@
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const userQuery = require('../database/mongodb/query');
+const { ok, fail } = require('../utils/response');
 
 async function register(payload) {
   try {
@@ -70,24 +71,14 @@ async function login(payload, ishashed) {
 exports.postRegister = async (req, res) => {
   try {
     const { name, email, password } = req.body;
-    const isAdmin = false;
-    const payload = { name, email, password, isAdmin };
-    const user = await register(payload);
+    const payload = { name, email, password, isAdmin: false };
 
-    await userQuery.createUser(user);
+    await userQuery.createUser(await register(payload));
 
-    res.status(201).json({
-      status: 'success',
-      message: 'Register success',
-      data: {}
-    });
+    return ok(res, 201, 'Register success');
   } catch (err) {
     console.error('Error POST Register:', err);
-    res.status(400).json({
-      status: 'error',
-      message: 'Register error: ' + err.message,
-      data: {}
-    });
+    return fail(res, 400, 'Register error: ' + err.message);
   }
 };
 
@@ -96,22 +87,10 @@ exports.postLogin = async (req, res) => {
     const { email, password } = req.body;
     const { token, isAdmin } = await login({ email, password }, false);
 
-    res.status(200).json({
-      status: 'success',
-      message: 'Login success',
-      data: {
-        user: email,
-        token: token,
-        isAdmin: isAdmin
-      }
-    });
+    return ok(res, 200, 'Login success', { user: email, token, isAdmin });
   } catch (err) {
     console.error('Error POST Login:', err);
-    res.status(400).json({
-      status: 'error',
-      message: 'Login error: ' + err.message,
-      data: {}
-    });
+    return fail(res, 400, 'Login error: ' + err.message);
   }
 };
 
@@ -120,21 +99,9 @@ exports.getVerify = async (req, res) => {
     const { email, password } = req.user;
     const { token, isAdmin } = await login({ email, password }, true);
 
-    res.status(200).json({
-      status: 'success',
-      message: 'Login success',
-      data: {
-        user: email,
-        token: token,
-        isAdmin: isAdmin
-      }
-    });
+    return ok(res, 200, 'Login success', { user: email, token, isAdmin });
   } catch (err) {
     console.error('Error POST Verify Login:', err);
-    res.status(400).json({
-      status: 'error',
-      message: 'Verify Login error: ' + err.message,
-      data: {}
-    });
+    return fail(res, 400, 'Verify Login error: ' + err.message);
   }
 };
