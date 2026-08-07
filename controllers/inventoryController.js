@@ -1,9 +1,16 @@
 const userQuery = require('../database/mongodb/query');
-const uploadImage = require('../storage/s3');
+const { verifyUploadedObject, publicUrlFor } = require('../storage/r2');
 const { ok, fail } = require('../utils/response');
 
+const REJECTED_UPLOAD_ERRORS = [
+  'MimeTypeNotAllowed',
+  'ExtensionNotAllowed',
+  'ObjectNotFound',
+  'ObjectTooLarge'
+];
+
 function uploadErrorStatus(err) {
-  return ['MimeTypeNotAllowed', 'ExtensionNotAllowed'].includes(err.name) ? 422 : 400;
+  return REJECTED_UPLOAD_ERRORS.includes(err.name) ? 422 : 400;
 }
 
 exports.getInventories = async (req, res) => {
@@ -23,13 +30,23 @@ exports.postInventory = async (req, res) => {
       return fail(res, 403, 'Error POST Inventory: Admin Privilege required');
     }
 
-    const { name, type, fuel, transmission, capacity, price, total, available } =
-      req.body;
+    // `image` adalah object key hasil POST /uploads/presign.
+    const {
+      name,
+      type,
+      image,
+      fuel,
+      transmission,
+      capacity,
+      price,
+      total,
+      available
+    } = req.body;
 
     const isValidInventory =
       name &&
       ['Skuter', 'Sport'].includes(type) &&
-      req.file &&
+      image &&
       fuel > 0 &&
       ['Matic', 'Manual'].includes(transmission) &&
       capacity > 0 &&
@@ -41,12 +58,12 @@ exports.postInventory = async (req, res) => {
       return fail(res, 400, 'Error POST Inventory: Invalid Inventory Data');
     }
 
-    const image = await uploadImage(req.file);
+    await verifyUploadedObject(image);
 
     const savedInventory = await userQuery.createInventory({
       name,
       type,
-      image,
+      image: publicUrlFor(image),
       fuel,
       transmission,
       capacity,

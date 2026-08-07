@@ -1,6 +1,13 @@
 const userQuery = require('../database/mongodb/query');
-const uploadImage = require('../storage/s3');
+const { verifyUploadedObject } = require('../storage/r2');
 const { ok, fail } = require('../utils/response');
+
+const REJECTED_UPLOAD_ERRORS = [
+  'MimeTypeNotAllowed',
+  'ExtensionNotAllowed',
+  'ObjectNotFound',
+  'ObjectTooLarge'
+];
 
 // Ketiga endpoint status hanya berbeda pada query dan pesan suksesnya.
 function statusUpdater(updateQuery, successMessage, logLabel) {
@@ -71,14 +78,15 @@ exports.postOrder = async (req, res) => {
     }
 
     const email = req.user.email;
-    const { phone, startDate, endDate, motorId } = req.body;
+    // `idCardKey` adalah object key hasil POST /uploads/presign.
+    const { phone, startDate, endDate, motorId, idCardKey } = req.body;
 
     const missing = [];
     if (!email) missing.push('email');
     if (!phone) missing.push('phone');
     if (!startDate) missing.push('startDate');
     if (!endDate) missing.push('endDate');
-    if (!req.file) missing.push('ktpImage');
+    if (!idCardKey) missing.push('idCardKey');
     if (!motorId) missing.push('motorId');
 
     if (missing.length > 0) {
@@ -103,14 +111,15 @@ exports.postOrder = async (req, res) => {
       );
     }
 
-    const imageURL = await uploadImage(req.file);
+    await verifyUploadedObject(idCardKey);
 
     // Satu dokumen Order per email, tiap sewa jadi satu elemen orderStatus.
     const existingOrder = await userQuery.findOrderByEmail(email);
 
     const newOrderStatus = {
       phoneNumber: phone,
-      idCard: imageURL,
+      // Disimpan sebagai object key, bukan URL publik: lihat resolveIdCard.
+      idCard: idCardKey,
       orderDate: new Date(),
       paymentDate: null,
       paymentStatus: 'uncomplete',
@@ -143,9 +152,7 @@ exports.postOrder = async (req, res) => {
     );
   } catch (err) {
     console.error('Error POST Order:', err);
-    const status = ['MimeTypeNotAllowed', 'ExtensionNotAllowed'].includes(err.name)
-      ? 422
-      : 400;
+    const status = REJECTED_UPLOAD_ERRORS.includes(err.name) ? 422 : 400;
     return fail(res, status, 'Error POST Order: ' + err.message);
   }
 };
