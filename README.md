@@ -7,8 +7,10 @@ Comprehensive documentation for the API endpoints provided by the Tubes Lasti ap
 - [API Documentation Table](#api-documentation-table)
 - [Endpoints](#endpoints)
   - [Authentication](#authentication)
+  - [Uploads](#uploads)
   - [Inventories](#inventories)
   - [Orders](#orders)
+  - [Payment](#payment)
 
 ---
 
@@ -17,6 +19,29 @@ Comprehensive documentation for the API endpoints provided by the Tubes Lasti ap
 Untuk menjalankan pada perangkat lokal, jalankan
 ```
 npm run start
+```
+
+### Environment variables
+
+| Variable | Keterangan |
+|---|---|
+| `MONGODB_URI` | Connection string MongoDB |
+| `JWT_SECRET` | Secret penandatangan JWT. **Server menolak start kalau kosong.** |
+| `PORT` | Port HTTP (default `8080`) |
+| `R2_ACCOUNT_ID` | Account ID Cloudflare R2 |
+| `R2_ACCESS_KEY` | Access key ID R2 |
+| `R2_SECRET_KEY` | Secret access key R2 |
+| `R2_BUCKET` | Nama bucket |
+| `R2_PUBLIC_URL` | Base URL publik bucket, dipakai untuk gambar inventory |
+
+Bucket R2 harus punya CORS policy yang mengizinkan `PUT` dari origin frontend,
+karena browser mengunggah langsung ke R2:
+
+```json
+[{ "AllowedOrigins": ["https://motoran.vercel.app", "http://localhost:5173"],
+   "AllowedMethods": ["PUT"],
+   "AllowedHeaders": ["content-type"],
+   "MaxAgeSeconds": 3600 }]
 ```
 
 Untuk membuat docker image backend, jalankan
@@ -35,6 +60,7 @@ Jalankan dengan melakukan run atau menggunakan docker compose
 | POST   | `/register`                     | Membuat account baru                                                  |
 | POST   | `/login`                        | Login dengan account yang telah didaftarkan dan mendapatkan JWT token |
 | POST   | `/login/verify`                 | Melakukan verifikasi JWT token dan memperbaruinya                     |
+| POST   | `/uploads/presign`              | Meminta presigned URL untuk mengunggah gambar langsung ke R2          |
 | GET    | `/inventories`                  | Mendapatkan seluruh inventory yang ada                                |
 | POST   | `/inventories`                  | Membuat inventory baru                                                |
 | PUT    | `/inventories/:id`              | Mengupdate inventory berdasarkan id                                   |
@@ -139,10 +165,62 @@ Jalankan dengan melakukan run atau menggunakan docker compose
 
 ---
 
+### Uploads
+
+Gambar tidak lagi dikirim ke API. Alurnya tiga langkah:
+
+1. `POST /uploads/presign` untuk mendapatkan `uploadUrl` dan `key`.
+2. `PUT` berkasnya langsung ke `uploadUrl` dengan header `Content-Type` yang
+   **sama persis** dengan yang diminta pada langkah 1 — header itu ikut
+   ditandatangani, jadi nilai yang berbeda akan ditolak R2.
+3. Kirim `key` tersebut ke `POST /inventories` atau `POST /orders`.
+
+#### POST `/uploads/presign`
+- **Description**: Generates a short-lived presigned `PUT` URL for a direct browser upload.
+- **Authorization**: Bearer Token
+- **Request Body**:
+  ```json
+  {
+    "folder": "inventories | idcards",
+    "contentType": "image/png | image/jpeg",
+    "filename": "string (dipakai hanya untuk mengambil ekstensi)"
+  }
+  ```
+- **Notes**:
+  - `folder: "inventories"` hanya untuk admin.
+  - Hanya `image/*` dengan ekstensi `.png`, `.jpg`, `.jpeg`.
+  - `key` diacak (UUID), bukan dari nama berkas asli.
+  - URL berlaku 300 detik. Objek di atas 5 MB akan ditolak dan dihapus saat
+    `key` dipakai.
+- **Responses**:
+  - **201 (Success)**:
+    ```json
+    {
+      "status": "success",
+      "message": "Upload URL generated successfully",
+      "data": {
+        "uploadUrl": "https://<bucket>.<account>.r2.cloudflarestorage.com/...",
+        "key": "idcards/8f2c....png",
+        "expiresIn": 300
+      }
+    }
+    ```
+  - **403 (Forbidden)**: folder `inventories` diminta oleh non-admin.
+  - **422 (Rejected)**:
+    ```json
+    {
+      "status": "error",
+      "message": "Error POST Presign: Mimetype application/pdf is not allowed",
+      "data": {}
+    }
+    ```
+
+---
+
 ### Inventories
 
 #### GET `/inventories`
-- **Description**: Retrieves all available inventory items.
+- **Description**: Retrieves all available inventory items. Selalu `200`; daftar kosong dikembalikan sebagai array kosong.
 - **Responses**:
   - **200 (Success)**:
     ```json
@@ -151,16 +229,6 @@ Jalankan dengan melakukan run atau menggunakan docker compose
       "message": "GET inventories success",
       "data": {
         "inventories": [/* Array of Inventory */]
-      }
-    }
-    ```
-  - **404 (No Data)**:
-    ```json
-    {
-      "status": "success",
-      "message": "No inventories found",
-      "data": {
-        "inventories": []
       }
     }
     ```
@@ -176,18 +244,20 @@ Jalankan dengan melakukan run atau menggunakan docker compose
 #### POST `/inventories`
 - **Description**: Creates a new inventory item.
 - **Authorization**: Bearer Token
-- **Header**: Content-Type: multipart/form-data
-- **Request Body**:
-  ```multipart/form-data
-  "name": "string",
-  "type": "Skuter | Sport",
-  "image": "Image Binary",
-  "fuel": "integer",
-  "transmission": "Matic | Manual",
-  "capacity": "integer",
-  "price": "integer",
-  "total": "integer",
-  "available": "integer"
+- **Header**: Content-Type: application/json
+- **Request Body**: `image` adalah `key` dari `POST /uploads/presign`.
+  ```json
+  {
+    "name": "string",
+    "type": "Skuter | Sport",
+    "image": "inventories/....png",
+    "fuel": "integer",
+    "transmission": "Matic | Manual",
+    "capacity": "integer",
+    "price": "integer",
+    "total": "integer",
+    "available": "integer"
+  }
   ```
 - **Responses**:
   - **201 (Success)**:
@@ -250,16 +320,6 @@ Jalankan dengan melakukan run atau menggunakan docker compose
       }
     }
     ```
-  - **404 (No Data)**:
-    ```json
-    {
-      "status": "success",
-      "message": "No orders found",
-      "data": {
-        "orders": []
-      }
-    }
-    ```
   - **400 (Error)**:
     ```json
     {
@@ -270,27 +330,26 @@ Jalankan dengan melakukan run atau menggunakan docker compose
     ```
 
 #### GET `/orders/:id`
-- **Description**: Retrieves an order for a specific order id.
+- **Description**: Retrieves a single order status. `:id` adalah `_id` milik
+  subdokumen `orderStatus`, bukan `_id` dokumen `Order`.
 - **Authorization**: Bearer Token
 - **Responses**:
-  - **200 (Success)**:
+  - **200 (Success)**: `order.idCard` berupa presigned URL berumur 300 detik.
     ```json
     {
       "status": "success",
-      "message": "GET Orders success",
+      "message": "GET order by ID success",
       "data": {
-        "orders": [ /* Array of Orders */ ]
+        "order": { /* Order Status */ }
       }
     }
     ```
-  - **404 (No Data)**:
+  - **404 (Not Found)**:
     ```json
     {
-      "status": "success",
-      "message": "No orders found",
-      "data": {
-        "orders": []
-      }
+      "status": "error",
+      "message": "Error GET Order by ID: Order not found",
+      "data": {}
     }
     ```
   - **400 (Error)**:
@@ -305,13 +364,16 @@ Jalankan dengan melakukan run atau menggunakan docker compose
 #### POST `/orders`
 - **Description**: Creates a new order.
 - **Authorization**: Bearer Token
-- **Header**: Content-Type: multipart/form-data
-- **Request Body**:
-  ```multipart/form-data
-  "phone": "string",
-  "idCard": "Image Binary",
-  "startDate": "string (ISO format)",
-  "endDate": "string (ISO format)",
+- **Header**: Content-Type: application/json
+- **Request Body**: `idCardKey` adalah `key` dari `POST /uploads/presign`.
+  ```json
+  {
+    "phone": "string",
+    "idCardKey": "idcards/....jpg",
+    "startDate": "string (ISO format)",
+    "endDate": "string (ISO format)",
+    "motorId": "string"
+  }
   ```
 - **Responses**:
   - **201 (New Order Created)**:
@@ -357,11 +419,11 @@ Jalankan dengan melakukan run atau menggunakan docker compose
       }
     }
     ```
-  - **200 (Order Not Found)**:
+  - **404 (Order Not Found)**:
     ```json
     {
-      "status": "success",
-      "message": "Order status not found",
+      "status": "error",
+      "message": "Error PUT Order: Order status not found",
       "data": {}
     }
     ```
@@ -369,7 +431,7 @@ Jalankan dengan melakukan run atau menggunakan docker compose
     ```json
     {
       "status": "error",
-      "message": "Internal Server Error: {error message}",
+      "message": "Error PUT Order: {error message}",
       "data": {}
     }
     ```
@@ -388,11 +450,11 @@ Jalankan dengan melakukan run atau menggunakan docker compose
       }
     }
     ```
-  - **200 (Order Not Found)**:
+  - **404 (Order Not Found)**:
     ```json
     {
-      "status": "success",
-      "message": "Order status not found",
+      "status": "error",
+      "message": "Error PUT Order: Order status not found",
       "data": {}
     }
     ```
@@ -400,7 +462,7 @@ Jalankan dengan melakukan run atau menggunakan docker compose
     ```json
     {
       "status": "error",
-      "message": "Internal Server Error: {error message}",
+      "message": "Error PUT Order: {error message}",
       "data": {}
     }
     ```
@@ -419,11 +481,11 @@ Jalankan dengan melakukan run atau menggunakan docker compose
       }
     }
     ```
-  - **200 (Order Not Found)**:
+  - **404 (Order Not Found)**:
     ```json
     {
-      "status": "success",
-      "message": "Order status not found",
+      "status": "error",
+      "message": "Error PUT Order: Order status not found",
       "data": {}
     }
     ```
@@ -431,86 +493,77 @@ Jalankan dengan melakukan run atau menggunakan docker compose
     ```json
     {
       "status": "error",
-      "message": "Internal Server Error: {error message}",
+      "message": "Error PUT Order: {error message}",
       "data": {}
     }
-    
+    ```
+
+---
+
+### Payment
+
+Kedua endpoint hanya bisa diakses oleh customer pemilik order, bukan admin.
+`:id` adalah `_id` milik subdokumen `orderStatus`.
+
 #### GET `/payment/:id/barcode`
-- **Description**: Updates return status of an order to `returned`.
+- **Description**: Returns the order together with the URL that the payment QR code should encode.
+- **Authorization**: Bearer Token
+- **Responses**:
+  - **200 (Success)**: `order.idCard` berupa presigned URL berumur 300 detik.
+    ```json
+    {
+      "status": "success",
+      "message": "Barcode link generated successfully",
+      "data": {
+        "order": { /* Order Status */ },
+        "payment_url": "https://api-motoran.faizath.com/payment/12345/pay"
+      }
+    }
+    ```
+  - **403 (Forbidden)**:
+    ```json
+    {
+      "status": "error",
+      "message": "Error GET Payment: Only customer can access payment",
+      "data": {}
+    }
+    ```
+  - **404 (Not Found)**:
+    ```json
+    {
+      "status": "error",
+      "message": "Error GET Payment: Order not found",
+      "data": {}
+    }
+    ```
+
+#### PUT `/payment/:id/pay`
+- **Description**: Marks the order as paid.
 - **Authorization**: Bearer Token
 - **Responses**:
   - **200 (Success)**:
     ```json
     {
       "status": "success",
-      "message": "Returned status updated to completed",
+      "message": "Payment status updated to completed",
       "data": {
         "order": { /* Updated Order */ }
       }
     }
     ```
-  - **200 (Order Not Found)**:
-    ```json
-    {
-      "status": "success",
-      "message": "Order status not found",
-      "data": {}
-    }
-    ```
-  - **400 (Error)**:
+  - **403 (Forbidden)**:
     ```json
     {
       "status": "error",
-      "message": "Internal Server Error: {error message}",
+      "message": "Error PUT Payment: Unauthorized",
       "data": {}
     }
-
-#### PUT `/payment/:id/pay`
-- **Description**: Updates return status of an order to `returned`.
-- **Authorization**: Bearer Token
-- **Responses**:
-  - **200 (Success)**:
+    ```
+  - **404 (Not Found)**:
     ```json
     {
-    "status": "success",
-    "message": "Barcode link generated successfully",
-    "data": {
-      "order": {
-        "phoneNumber": "1234567890",
-        "idCard": "https://example.com/idcard.jpg",
-        "orderDate": "2023-12-20T10:00:00Z",
-        "paymentDate": null,
-        "paymentStatus": "uncomplete",
-        "takenDate": "2023-12-21T10:00:00Z",
-        "takenStatus": "untaken",
-        "returnDate": "2023-12-25T10:00:00Z",
-        "returnStatus": "unreturned",
-        "motorId": "abc123"
-      },
-      "payment_url": "https://example.com/payment/12345/pay"
-    }
+      "status": "error",
+      "message": "Error PUT Payment: Order not found",
+      "data": {}
     }
     ```
-  - **404 (Unauthorized)**:
-    ```json
-    {
-    "status": "error",
-    "message": "Error GET Payment: Order not found",
-    "data": {}
-    }
-    ```
-  - **403 (Unauthorized)**:
-    ```json
-    {
-    "status": "error",
-    "message": "Error GET Payment: Only customer can access payment",
-    "data": {}
-    }
-    ```
-  - **400 (Bad Request)**:
-    ```json
-    {
-    "status": "error",
-    "message": "Error GET Payment: Unauthorized",
-    "data": {}
-    }

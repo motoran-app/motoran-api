@@ -137,6 +137,11 @@
                     <td>Melakukan verifikasi JWT token dan memperbaruinya</td>
                 </tr>
                 <tr>
+                    <td>POST</td>
+                    <td><code>/uploads/presign</code></td>
+                    <td>Meminta URL presigned untuk mengunggah gambar langsung ke R2</td>
+                </tr>
+                <tr>
                     <td>GET</td>
                     <td><code>/inventories</code></td>
                     <td>Mendapatkan seluruh inventory yang ada</td>
@@ -258,13 +263,16 @@
             <h4><span class="method">POST</span> <code>/orders</code></h4>
             <p><strong>Description:</strong> Creates a new order.</p>
             <p><strong>Authorization:</strong> Bearer Token</p>
-            <p><strong>Header:</strong> Content-Type: multipart/form-data</p>
+            <p><strong>Header:</strong> Content-Type: application/json</p>
+            <p><code>idCardKey</code> berasal dari <code>POST /uploads/presign</code>;
+               unggah berkasnya ke <code>uploadUrl</code> lebih dulu.</p>
             <div class="code-block">
                 <pre>{
     "phone": "string",
-    "idCard": "Image Binary",
+    "idCardKey": "string (object key)",
     "startDate": "string (ISO format)",
-    "endDate": "string (ISO format)"
+    "endDate": "string (ISO format)",
+    "motorId": "string"
 }</pre>
             </div>
 
