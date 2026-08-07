@@ -1,4 +1,10 @@
 require('dotenv').config();
+
+if (!process.env.JWT_SECRET) {
+  console.error('JWT_SECRET is not set. Tokens signed now could never be verified.');
+  process.exit(1);
+}
+
 const mongodb = require('./database/mongodb/db');
 const userQuery = require('./database/mongodb/query');
 const cors = require('cors');
@@ -191,8 +197,7 @@ async function login(payload, ishashed) {
       throw new Error('Invalid email or password');
     }
 
-    const key = process.env.JWT_SECRET || 'default_secret_key'; // Bikin secret key
-    const token = jwt.sign(user, key, { expiresIn: '4h' }); // jwt.sign untuk ngasilin token
+    const token = jwt.sign(user, process.env.JWT_SECRET, { expiresIn: '4h' }); // jwt.sign untuk ngasilin token
     return {
       token: token,
       isAdmin: user.isAdmin
