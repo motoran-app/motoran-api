@@ -32,8 +32,12 @@ const orderSchema = new mongoose.Schema(
         paymentStatus: { type: String, enum: ['completed', 'uncomplete'], default: 'uncomplete'},
         takenDate: { type: Date, required: true},
         takenStatus: { type: String, enum: ['taken', 'untaken'], default: 'untaken'},
+        // takenDate/returnDate adalah tanggal yang dipesan pelanggan; takenAt/
+        // returnedAt adalah saat admin benar-benar menandai statusnya.
+        takenAt: { type: Date, default: null },
         returnDate: { type: Date, required: true},
         returnStatus: { type: String, enum: ['returned', 'unreturned'], default: 'unreturned'},
+        returnedAt: { type: Date, default: null },
         motorId: { type: String, required: true },
       },
     ],

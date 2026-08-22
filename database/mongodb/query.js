@@ -60,6 +60,7 @@ async function updateTakenStatusByOrderStatusId(orderStatusId) {
     {
       $set: {
         'orderStatus.$.takenStatus': 'taken',
+        'orderStatus.$.takenAt': new Date(),
       },
     },
     { new: true }
@@ -72,6 +73,7 @@ async function updateReturnStatusByOrderStatusId(orderStatusId) {
     {
       $set: {
         'orderStatus.$.returnStatus': 'returned',
+        'orderStatus.$.returnedAt': new Date(),
       },
     },
     { new: true }

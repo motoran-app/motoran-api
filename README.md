@@ -437,7 +437,7 @@ Gambar tidak lagi dikirim ke API. Alurnya tiga langkah:
     ```
 
 #### PUT `/orders/:id/takenstatus`
-- **Description**: Updates taken status of an order to `taken`.
+- **Description**: Updates taken status of an order to `taken`, and stamps `takenAt` with the current time.
 - **Authorization**: Bearer Token
 - **Responses**:
   - **200 (Success)**:
@@ -468,7 +468,7 @@ Gambar tidak lagi dikirim ke API. Alurnya tiga langkah:
     ```
 
 #### PUT `/orders/:id/returnedstatus`
-- **Description**: Updates return status of an order to `returned`. Rejected while `takenStatus` is still `untaken` — a vehicle cannot come back before it has been picked up.
+- **Description**: Updates return status of an order to `returned`, and stamps `returnedAt` with the current time. Rejected while `takenStatus` is still `untaken` — a vehicle cannot come back before it has been picked up.
 - **Authorization**: Bearer Token
 - **Responses**:
   - **200 (Success)**:

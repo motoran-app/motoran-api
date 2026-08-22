@@ -171,8 +171,10 @@ exports.postOrder = async (req, res) => {
       paymentStatus: 'uncomplete',
       takenDate: startDate,
       takenStatus: 'untaken',
+      takenAt: null,
       returnDate: endDate,
       returnStatus: 'unreturned',
+      returnedAt: null,
       motorId: motorId
     };
 
