@@ -468,7 +468,7 @@ Gambar tidak lagi dikirim ke API. Alurnya tiga langkah:
     ```
 
 #### PUT `/orders/:id/returnedstatus`
-- **Description**: Updates return status of an order to `returned`.
+- **Description**: Updates return status of an order to `returned`. Rejected while `takenStatus` is still `untaken` — a vehicle cannot come back before it has been picked up.
 - **Authorization**: Bearer Token
 - **Responses**:
   - **200 (Success)**:
@@ -486,6 +486,14 @@ Gambar tidak lagi dikirim ke API. Alurnya tiga langkah:
     {
       "status": "error",
       "message": "Error PUT Order: Order status not found",
+      "data": {}
+    }
+    ```
+  - **409 (Not Taken Yet)**:
+    ```json
+    {
+      "status": "error",
+      "message": "Error PUT Order: cannot mark returned while takenStatus is untaken",
       "data": {}
     }
     ```

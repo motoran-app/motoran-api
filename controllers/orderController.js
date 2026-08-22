@@ -36,8 +36,11 @@ async function resolveOrderIdCards(order) {
   };
 }
 
-// Ketiga endpoint status hanya berbeda pada query dan pesan suksesnya.
-function statusUpdater(updateQuery, successMessage, logLabel) {
+// Ketiga endpoint status hanya berbeda pada query, pesan suksesnya, dan
+// syarat yang harus sudah terpenuhi sebelum transisi boleh dijalankan.
+// `precondition` menerima subdokumen orderStatus saat ini dan mengembalikan
+// { code, message } bila transisi harus ditolak, atau null bila boleh lanjut.
+function statusUpdater(updateQuery, successMessage, logLabel, precondition) {
   return async (req, res) => {
     try {
       if (!req.user.isAdmin) {
@@ -45,6 +48,20 @@ function statusUpdater(updateQuery, successMessage, logLabel) {
       }
 
       // `id` adalah _id milik subdokumen orderStatus, bukan dokumen Order.
+      if (precondition) {
+        const order = await userQuery.findOneByOrderId(req.params.id);
+
+        if (!order) {
+          return fail(res, 404, 'Error PUT Order: Order status not found');
+        }
+
+        const violation = precondition(order.orderStatus[0]);
+
+        if (violation) {
+          return fail(res, violation.code, violation.message);
+        }
+      }
+
       const updatedOrder = await updateQuery(req.params.id);
 
       if (!updatedOrder) {
@@ -201,5 +218,15 @@ exports.putTakenStatus = statusUpdater(
 exports.putReturnedStatus = statusUpdater(
   userQuery.updateReturnStatusByOrderStatusId,
   'Return status updated to returned',
-  'return'
+  'return',
+  // Motor tidak bisa dikembalikan sebelum diambil. Frontend juga menonaktifkan
+  // tombolnya, tapi endpoint ini yang menegakkan urutannya.
+  (orderStatus) =>
+    orderStatus.takenStatus === 'taken'
+      ? null
+      : {
+          code: 409,
+          message:
+            'Error PUT Order: cannot mark returned while takenStatus is untaken'
+        }
 );
