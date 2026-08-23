@@ -66,6 +66,7 @@ Jalankan dengan melakukan run atau menggunakan docker compose
 | GET    | `/inventories`                  | Mendapatkan seluruh inventory yang ada                                |
 | POST   | `/inventories`                  | Membuat inventory baru                                                |
 | PUT    | `/inventories/:id`              | Mengupdate inventory berdasarkan id                                   |
+| DELETE | `/inventories/:id`              | Menghapus inventory berdasarkan id                                    |
 | GET    | `/orders`                       | Mendapatkan seluruh order yang pernah dibuat oleh account tertentu    |
 | GET    | `/orders/:id`                   | Mendapatkan order dengan id tertentu                                  |
 | POST   | `/orders`                       | Membuat order baru                                                    |
@@ -364,6 +365,33 @@ Gambar tidak lagi dikirim ke API. Alurnya tiga langkah:
     {
       "status": "error",
       "message": "Error PUT Inventory: {error message}",
+      "data": {}
+    }
+    ```
+
+#### DELETE `/inventories/:id`
+- **Description**: Deletes an inventory item by ID. Ditolak selama masih ada
+  `orderStatus` dengan `returnStatus: "unreturned"` yang menunjuk motor ini,
+  karena `motorId` disimpan sebagai string lepas tanpa relasi.
+- **Authorization**: Bearer Token (admin)
+- **Responses**:
+  - **200 (Success)**:
+    ```json
+    {
+      "status": "success",
+      "message": "Inventory deleted successfully.",
+      "data": {
+        "inventories": { /* Deleted Inventory */ }
+      }
+    }
+    ```
+  - **403 (Error)**: bukan admin.
+  - **404 (Error)**: inventory tidak ditemukan.
+  - **409 (Error)**:
+    ```json
+    {
+      "status": "error",
+      "message": "Error DELETE Inventory: {n} unreturned order(s) still reference this inventory",
       "data": {}
     }
     ```

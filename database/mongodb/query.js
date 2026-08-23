@@ -156,6 +156,19 @@ async function updateInventory(id, inventory) {
   return Inventory.findByIdAndUpdate(id, inventory, { new: true });
 }
 
+async function deleteInventory(id) {
+  return Inventory.findByIdAndDelete(id);
+}
+
+// Order menyimpan motorId sebagai string lepas tanpa relasi, jadi menghapus
+// motor yang masih disewa meninggalkan rujukan menggantung: halaman pembayaran
+// pelanggan mencari motor itu di /inventories dan gagal menemukannya.
+async function countUnreturnedOrdersForMotor(id) {
+  return Order.countDocuments({
+    orderStatus: { $elemMatch: { motorId: id, returnStatus: 'unreturned' } }
+  });
+}
+
 module.exports = {
     getUsers,
     createUser,
@@ -177,5 +190,7 @@ module.exports = {
     getInventoryById,
     createInventory,
     updateInventory,
+    deleteInventory,
+    countUnreturnedOrdersForMotor,
     findOneByOrderId
 };

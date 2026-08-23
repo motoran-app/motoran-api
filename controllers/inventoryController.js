@@ -101,3 +101,36 @@ exports.putInventory = async (req, res) => {
     return fail(res, 400, 'Error PUT Inventory: ' + err.message);
   }
 };
+
+exports.deleteInventory = async (req, res) => {
+  try {
+    if (!req.user.isAdmin) {
+      return fail(res, 403, 'Error DELETE Inventory: Admin Privilege required');
+    }
+
+    const inventory = await userQuery.getInventoryById(req.params.id);
+
+    if (!inventory) {
+      return fail(res, 404, 'Error DELETE Inventory: Inventory not found');
+    }
+
+    // Menghapus motor yang masih disewa akan memutus rujukan motorId pada order
+    // yang sedang berjalan, jadi sewanya harus selesai lebih dulu.
+    const stillRented = await userQuery.countUnreturnedOrdersForMotor(req.params.id);
+
+    if (stillRented > 0) {
+      return fail(
+        res,
+        409,
+        `Error DELETE Inventory: ${stillRented} unreturned order(s) still reference this inventory`
+      );
+    }
+
+    await userQuery.deleteInventory(req.params.id);
+
+    return ok(res, 200, 'Inventory deleted successfully.', { inventories: inventory });
+  } catch (err) {
+    console.error('Error DELETE Inventory:', err);
+    return fail(res, 400, 'Error DELETE Inventory: ' + err.message);
+  }
+};

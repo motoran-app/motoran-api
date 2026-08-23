@@ -7,5 +7,6 @@ const router = express.Router();
 router.get('/', inventoryController.getInventories);
 router.post('/', verifyToken, inventoryController.postInventory);
 router.put('/:id', verifyToken, inventoryController.putInventory);
+router.delete('/:id', verifyToken, inventoryController.deleteInventory);
 
 module.exports = router;
