@@ -61,6 +61,7 @@ Jalankan dengan melakukan run atau menggunakan docker compose
 | POST   | `/login`                        | Login dengan account yang telah didaftarkan dan mendapatkan JWT token |
 | POST   | `/login/verify`                 | Melakukan verifikasi JWT token dan memperbaruinya                     |
 | GET    | `/profile`                      | Mendapatkan data diri account yang sedang login                       |
+| PUT    | `/password`                     | Mengganti password account yang sedang login                          |
 | POST   | `/uploads/presign`              | Meminta presigned URL untuk mengunggah gambar langsung ke R2          |
 | GET    | `/inventories`                  | Mendapatkan seluruh inventory yang ada                                |
 | POST   | `/inventories`                  | Membuat inventory baru                                                |
@@ -187,6 +188,43 @@ Jalankan dengan melakukan run atau menggunakan docker compose
     {
       "status": "error",
       "message": "Error GET Profile: User not found",
+      "data": {}
+    }
+    ```
+
+#### PUT `/password`
+- **Description**: Changes the signed-in account's password. The current password must be supplied and is verified before the new one is written.
+- **Authorization**: Bearer Token
+- **Request Body**:
+  ```json
+  {
+    "currentPassword": "string",
+    "newPassword": "string (min 8 characters)"
+  }
+  ```
+- **Notes**: Existing tokens are **not** revoked — `verifyToken` checks the JWT signature only and never re-reads the user, so any token issued before the change stays valid until it expires. Clients should discard their session and re-authenticate.
+- **Responses**:
+  - **200 (Success)**:
+    ```json
+    {
+      "status": "success",
+      "message": "Password updated successfully",
+      "data": {}
+    }
+    ```
+  - **400 (Invalid Request)**: wrong current password, a new password shorter than 8 characters, a new password identical to the current one, or a non-string field.
+    ```json
+    {
+      "status": "error",
+      "message": "Error PUT Password: current password is incorrect",
+      "data": {}
+    }
+    ```
+  - **404 (User Not Found)**:
+    ```json
+    {
+      "status": "error",
+      "message": "Error PUT Password: User not found",
       "data": {}
     }
     ```

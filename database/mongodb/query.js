@@ -38,6 +38,17 @@ async function findProfileByEmail(email) {
     return Users.findOne({ email: email }).select('name email isAdmin');
 }
 
+// Menerima password mentah dan meng-hash sendiri, mengikuti kontrak createUser.
+// updateUser sengaja tidak dipakai: fungsi itu menulis apa adanya tanpa hashing.
+async function updatePasswordByEmail(email, plainPassword) {
+    const password = await bcrypt.hash(plainPassword, 10);
+    return Users.findOneAndUpdate(
+        { email: email },
+        { $set: { password: password } },
+        { new: true }
+    );
+}
+
 async function findOrderByEmail(email) {
   return Order.findOne({ email });
 }
@@ -153,6 +164,7 @@ module.exports = {
     findByName,
     findOneByEmail,
     findProfileByEmail,
+    updatePasswordByEmail,
     createOrder,
     updatePaymentStatusByOrderStatusId,
     updateTakenStatusByOrderStatusId,

@@ -94,6 +94,66 @@ exports.postLogin = async (req, res) => {
   }
 };
 
+const MIN_PASSWORD_LENGTH = 8;
+
+exports.putPassword = async (req, res) => {
+  try {
+    const { currentPassword, newPassword } = req.body;
+
+    // Dicek tipenya lebih dulu: bcrypt melempar kalau diberi non-string, dan
+    // `{}.length < 8` bernilai false sehingga cek panjang saja bisa dilewati.
+    if (typeof currentPassword !== 'string' || typeof newPassword !== 'string') {
+      return fail(
+        res,
+        400,
+        'Error PUT Password: currentPassword and newPassword must be strings'
+      );
+    }
+
+    if (newPassword.length < MIN_PASSWORD_LENGTH) {
+      return fail(
+        res,
+        400,
+        `Error PUT Password: new password must be at least ${MIN_PASSWORD_LENGTH} characters`
+      );
+    }
+
+    const user = await userQuery.findOneByEmail(req.user.email);
+
+    if (!user) {
+      return fail(res, 404, 'Error PUT Password: User not found');
+    }
+
+    if (!(await bcrypt.compare(currentPassword, user.password))) {
+      return fail(res, 400, 'Error PUT Password: current password is incorrect');
+    }
+
+    // Password lama hanya ada dalam bentuk hash, jadi "sama saja" pun dicocokkan
+    // lewat bcrypt, bukan perbandingan string.
+    if (await bcrypt.compare(newPassword, user.password)) {
+      return fail(
+        res,
+        400,
+        'Error PUT Password: new password must differ from the current one'
+      );
+    }
+
+    const updated = await userQuery.updatePasswordByEmail(
+      req.user.email,
+      newPassword
+    );
+
+    if (!updated) {
+      return fail(res, 404, 'Error PUT Password: User not found');
+    }
+
+    return ok(res, 200, 'Password updated successfully');
+  } catch (err) {
+    console.error('Error PUT Password:', err);
+    return fail(res, 400, 'Error PUT Password: ' + err.message);
+  }
+};
+
 exports.getProfile = async (req, res) => {
   try {
     const user = await userQuery.findProfileByEmail(req.user.email);
