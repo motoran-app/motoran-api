@@ -94,6 +94,29 @@ exports.postLogin = async (req, res) => {
   }
 };
 
+exports.getProfile = async (req, res) => {
+  try {
+    const user = await userQuery.findProfileByEmail(req.user.email);
+
+    if (!user) {
+      return fail(res, 404, 'Error GET Profile: User not found');
+    }
+
+    // Dibangun kolom per kolom, bukan menyebar dokumen Mongoose, supaya tidak
+    // ada kolom baru yang ikut terkirim hanya karena skemanya bertambah.
+    return ok(res, 200, 'GET Profile success', {
+      profile: {
+        name: user.name || '',
+        email: user.email,
+        isAdmin: Boolean(user.isAdmin)
+      }
+    });
+  } catch (err) {
+    console.error('Error GET Profile:', err);
+    return fail(res, 400, 'Error GET Profile: ' + err.message);
+  }
+};
+
 exports.getVerify = async (req, res) => {
   try {
     const { email, password } = req.user;

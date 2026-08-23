@@ -60,6 +60,7 @@ Jalankan dengan melakukan run atau menggunakan docker compose
 | POST   | `/register`                     | Membuat account baru                                                  |
 | POST   | `/login`                        | Login dengan account yang telah didaftarkan dan mendapatkan JWT token |
 | POST   | `/login/verify`                 | Melakukan verifikasi JWT token dan memperbaruinya                     |
+| GET    | `/profile`                      | Mendapatkan data diri account yang sedang login                       |
 | POST   | `/uploads/presign`              | Meminta presigned URL untuk mengunggah gambar langsung ke R2          |
 | GET    | `/inventories`                  | Mendapatkan seluruh inventory yang ada                                |
 | POST   | `/inventories`                  | Membuat inventory baru                                                |
@@ -159,6 +160,33 @@ Jalankan dengan melakukan run atau menggunakan docker compose
     {
       "status": "error",
       "message": "Login error: {error message}",
+      "data": {}
+    }
+    ```
+
+#### GET `/profile`
+- **Description**: Returns the signed-in account's own details. The password hash is never included.
+- **Authorization**: Bearer Token
+- **Responses**:
+  - **200 (Success)**:
+    ```json
+    {
+      "status": "success",
+      "message": "GET Profile success",
+      "data": {
+        "profile": {
+          "name": "string",
+          "email": "email",
+          "isAdmin": "boolean"
+        }
+      }
+    }
+    ```
+  - **404 (User Not Found)**:
+    ```json
+    {
+      "status": "error",
+      "message": "Error GET Profile: User not found",
       "data": {}
     }
     ```

@@ -32,6 +32,12 @@ async function findOneByEmail(email) {
     return Users.findOne({ email: email });
 }
 
+// Hash password tidak boleh ikut keluar ke jalur profil, jadi kolomnya dipilih
+// eksplisit -- bukan disaring belakangan dari dokumen lengkap.
+async function findProfileByEmail(email) {
+    return Users.findOne({ email: email }).select('name email isAdmin');
+}
+
 async function findOrderByEmail(email) {
   return Order.findOne({ email });
 }
@@ -146,7 +152,7 @@ module.exports = {
     deleteUser,
     findByName,
     findOneByEmail,
-    findOneByEmail,
+    findProfileByEmail,
     createOrder,
     updatePaymentStatusByOrderStatusId,
     updateTakenStatusByOrderStatusId,
