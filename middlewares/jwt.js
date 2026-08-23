@@ -14,6 +14,14 @@ const verifyToken = (req, res, next) => {
     if (err) {
       return fail(res, 401, "Unauthorized: Invalid Authentication");
     }
+
+    // Setiap controller mengenali pemakai lewat req.user.email. Kalau klaim itu
+    // hilang, findOne({ email: undefined }) menyaring dengan {} dan Mongo
+    // mengembalikan dokumen pertama yang ada -- pemakai acak, bukan yang login.
+    if (typeof decoded?.email !== "string" || !decoded.email) {
+      return fail(res, 401, "Unauthorized: Invalid Authentication");
+    }
+
     req.user = decoded;
     next();
   });
