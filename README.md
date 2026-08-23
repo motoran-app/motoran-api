@@ -347,8 +347,11 @@ Gambar tidak lagi dikirim ke API. Alurnya tiga langkah:
     ```
 
 #### PUT `/inventories/:id`
-- **Description**: Updates an inventory item by ID.
-- **Authorization**: Bearer Token
+- **Description**: Updates an inventory item by ID. Seperti `POST`, bila `image`
+  dikirim sebagai object key hasil `/uploads/presign` ia diverifikasi lalu
+  disimpan sebagai URL publik; `image` yang sudah berupa `https://` diteruskan
+  apa adanya. Kolom lain diteruskan ke dokumen tanpa diubah.
+- **Authorization**: Bearer Token (admin)
 - **Responses**:
   - **200 (Success)**:
     ```json
@@ -368,6 +371,8 @@ Gambar tidak lagi dikirim ke API. Alurnya tiga langkah:
       "data": {}
     }
     ```
+  - **422 (Error)**: unggahan `image` ditolak (mime, ekstensi, ukuran, atau
+    object tidak ditemukan).
 
 #### DELETE `/inventories/:id`
 - **Description**: Deletes an inventory item by ID. Ditolak selama masih ada

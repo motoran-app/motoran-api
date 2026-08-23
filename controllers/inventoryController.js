@@ -87,7 +87,17 @@ exports.putInventory = async (req, res) => {
       return fail(res, 403, 'Error PUT Inventory: Admin Privilege required');
     }
 
-    const savedInventory = await userQuery.updateInventory(req.params.id, req.body);
+    // POST menerima object key lalu menyimpannya sebagai URL publik. PUT harus
+    // menerjemahkan yang sama, kalau tidak mengganti foto motor akan menuliskan
+    // key mentah ke kolom yang dibaca frontend sebagai src gambar.
+    const update = { ...req.body };
+
+    if (update.image && !/^https?:\/\//i.test(update.image)) {
+      await verifyUploadedObject(update.image);
+      update.image = publicUrlFor(update.image);
+    }
+
+    const savedInventory = await userQuery.updateInventory(req.params.id, update);
 
     if (!savedInventory) {
       return fail(res, 404, 'Error PUT Inventory: Inventory not found');
@@ -98,7 +108,7 @@ exports.putInventory = async (req, res) => {
     });
   } catch (err) {
     console.error('Error PUT Inventory:', err);
-    return fail(res, 400, 'Error PUT Inventory: ' + err.message);
+    return fail(res, uploadErrorStatus(err), 'Error PUT Inventory: ' + err.message);
   }
 };
 
